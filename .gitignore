@@ -49,3 +49,6 @@ naver_login/debug_*.html
 
 # Claude Code 로컬 설정
 .claude/
+
+.vercel
+.env*

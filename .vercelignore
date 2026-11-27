@@ -1,0 +1,5 @@
+.claude
+.next
+node_modules
+**/__pycache__
+naver_login/debug_*.html
