@@ -14,6 +14,10 @@ const EMPTY_ACCOUNTS: Account[] = [];
 const DEFAULT_MESSAGES: Message[] = [{ key: "default", text: "안녕하세요!" }];
 const DEFAULT_CHECKED: string[] = ["default"];
 const LOCAL_EVENT = "buddy-local-storage";
+// Vercel 배포본은 데모 모드 (next.config.ts 참고)
+const DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
+const REPO_URL = "https://github.com/koreammc8032-ops/Neighbors";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function useStored<T>(storageKey: string, initial: T) {
   const subscribe = useCallback(
@@ -72,6 +76,7 @@ export default function BuddyApp() {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [running, setRunning] = useState(false);
   const logKey = useRef(0);
+  const demoStopped = useRef(false);
 
   const addLog = useCallback((text: string, kind?: LogKind) => {
     setLogs((prev) => {
@@ -98,12 +103,43 @@ export default function BuddyApp() {
     return { done, total, success, fail };
   }, [logs]);
 
+  // 데모 모드: 서버 호출 없이 예시 로그만 출력 (입력한 계정 정보는 어디에도 전송되지 않음)
+  async function runDemo() {
+    const texts = activeMessages.map((m) => m.text);
+    const ids = Array.from({ length: 8 }, (_, i) => `demo_blog${String(i + 1).padStart(2, "0")}`);
+    const intro = ["로그인 페이지를 벗어났습니다. (데모)", `'${keyword.trim()}' 블로그 ${ids.length}개에 서로이웃 신청을 시작합니다.`];
+    for (const text of intro) {
+      await sleep(900);
+      if (demoStopped.current) return;
+      addLog(text);
+    }
+    let success = 0, fail = 0;
+    for (const [i, id] of ids.entries()) {
+      await sleep(900);
+      if (demoStopped.current) return;
+      if (Math.random() < 0.2) {
+        fail++;
+        addLog(`[${i + 1}/${ids.length}] ${id}: 실패 - RuntimeError: 서로이웃 신청을 받지 않는 블로그입니다.`);
+      } else {
+        success++;
+        addLog(`[${i + 1}/${ids.length}] ${id}: 신청 완료 ("${texts[Math.floor(Math.random() * texts.length)]}")`);
+      }
+    }
+    addLog(`완료: 성공 ${success}개, 실패 ${fail}개`);
+    addLog("[종료] 데모가 끝났습니다.", "system");
+  }
+
   async function start() {
     if (!canStart || !account) return;
     setLogs([]);
     setRunning(true);
+    demoStopped.current = false;
     addLog(`[시작] 계정 ${account.naverId} · 키워드 "${keyword.trim()}" · 메시지 ${activeMessages.length}개`, "system");
     try {
+      if (DEMO) {
+        await runDemo();
+        return;
+      }
       const res = await fetch("/api/buddy/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -138,13 +174,15 @@ export default function BuddyApp() {
   }
 
   async function stop() {
-    await fetch("/api/buddy/stop", { method: "POST" });
+    if (DEMO) demoStopped.current = true;
+    else await fetch("/api/buddy/stop", { method: "POST" });
     addLog("[중지] 중지 요청을 보냈습니다.", "system");
   }
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 md:px-8">
       <Header running={running} />
+      {DEMO && <DemoBanner />}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
@@ -225,6 +263,29 @@ function Header({ running }: { running: boolean }) {
         {running ? "실행 중" : "대기 중"}
       </motion.div>
     </header>
+  );
+}
+
+function DemoBanner() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5"
+    >
+      <p className="text-[14px] leading-relaxed text-amber-900">
+        <span className="font-semibold">데모 모드</span> · 이 사이트에서는 실제 신청이 실행되지 않고 예시 로그만 보여줍니다.
+        입력한 값은 어디에도 전송되지 않으니 아무 값이나 넣어 보세요.
+      </p>
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="shrink-0 rounded-lg bg-amber-900 px-3 py-1.5 text-[13px] font-semibold text-amber-50 transition hover:bg-amber-800"
+      >
+        실제 사용 방법 (GitHub)
+      </a>
+    </motion.div>
   );
 }
 
