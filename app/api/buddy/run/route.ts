@@ -6,8 +6,9 @@ type RunBody = { id?: string; pw?: string; keyword?: string; messages?: string[]
 
 // buddy_request.py 를 실행하고, 출력(로그)을 그대로 스트리밍
 export async function POST(request: Request) {
-  if (process.env.NEXT_PUBLIC_DEMO_MODE === "1") {
-    return Response.json({ error: "데모 사이트에서는 실제 신청을 실행할 수 없습니다." }, { status: 403 });
+  // Vercel 배포본은 서버에서 실행하지 않고 사용자 PC의 실행 프로그램을 사용
+  if (process.env.NEXT_PUBLIC_USE_AGENT === "1") {
+    return Response.json({ error: "웹 배포본에서는 PC의 실행 프로그램으로 실행합니다." }, { status: 403 });
   }
   const { id, pw, keyword, messages } = (await request.json()) as RunBody;
   const cleanMessages = (messages ?? []).map((m) => m.trim()).filter(Boolean);
